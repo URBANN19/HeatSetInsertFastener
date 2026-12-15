@@ -1,0 +1,41 @@
+{
+  "presets": [
+    {"Manufacturer": "ruthex", "Thread": "M2", "outer_dia": 3.6, "pilot_dia": 3.1, "hole_dia": 3.2, "length": 4.0, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M2.5", "outer_dia": 4.6, "pilot_dia": 3.9, "hole_dia": 4.0, "length": 5.7, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M3 short", "outer_dia": 4.6, "pilot_dia": 3.9, "hole_dia": 4.0, "length": 4.0, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M3", "outer_dia": 4.6, "pilot_dia": 3.9, "hole_dia": 4.0, "length": 5.7, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M4 short", "outer_dia": 6.3, "pilot_dia": 5.5, "hole_dia": 5.6, "length": 4.0, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M4", "outer_dia": 6.3, "pilot_dia": 5.5, "hole_dia": 5.6, "length": 8.1, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M5 short", "outer_dia": 7.1, "pilot_dia": 6.3, "hole_dia": 6.4, "length": 5.8, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M5", "outer_dia": 7.1, "pilot_dia": 6.3, "hole_dia": 6.4, "length": 9.5, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M6 short", "outer_dia": 8.7, "pilot_dia": 7.9, "hole_dia": 8.0, "length": 6.8, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M6", "outer_dia": 8.7, "pilot_dia": 7.9, "hole_dia": 8.0, "length": 12.7, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M8", "outer_dia": 10.1, "pilot_dia": 9.5, "hole_dia": 9.6, "length": 12.7, "length_plus": 1.0},
+    {"Manufacturer": "ruthex", "Thread": "M10", "outer_dia": 12.6, "pilot_dia": 11.8, "hole_dia": 12.0, "length": 12.7, "length_plus": 1.0},
+
+    {"Manufacturer": "CNCKITCHEN", "Thread": "M2", "outer_dia": 3.6, "pilot_dia": 3.1, "hole_dia": 3.2, "length": 3.0, "length_plus": 1.0},
+    {"Manufacturer": "CNCKITCHEN", "Thread": "M2.5", "outer_dia": 4.6, "pilot_dia": 3.9, "hole_dia": 4.0, "length": 4.0, "length_plus": 1.0},
+    {"Manufacturer": "CNCKITCHEN", "Thread": "M3 short", "outer_dia": 4.6, "pilot_dia": 3.9, "hole_dia": 4.0, "length": 3.0, "length_plus": 1.0},
+    {"Manufacturer": "CNCKITCHEN", "Thread": "M3", "outer_dia": 4.6, "pilot_dia": 3.9, "hole_dia": 4.0, "length": 5.7, "length_plus": 1.0},
+    {"Manufacturer": "CNCKITCHEN", "Thread": "M4 short", "outer_dia": 6.3, "pilot_dia": 5.5, "hole_dia": 5.6, "length": 4.0, "length_plus": 1.0},
+    {"Manufacturer": "CNCKITCHEN", "Thread": "M4", "outer_dia": 6.3, "pilot_dia": 5.5, "hole_dia": 5.6, "length": 8.1, "length_plus": 1.0},
+    {"Manufacturer": "CNCKITCHEN", "Thread": "M5 short", "outer_dia": 7.1, "pilot_dia": 6.3, "hole_dia": 6.4, "length": 5.8, "length_plus": 1.0},
+    {"Manufacturer": "CNCKITCHEN", "Thread": "M5", "outer_dia": 7.1, "pilot_dia": 6.3, "hole_dia": 6.4, "length": 9.5, "length_plus": 1.0},
+    {"Manufacturer": "CNCKITCHEN", "Thread": "M6", "outer_dia": 8.7, "pilot_dia": 7.9, "hole_dia": 8.0, "length": 12.7, "length_plus": 1.0},
+
+    {"Manufacturer": "3D-Jake", "Thread": "M3", "outer_dia": 4.6, "pilot_dia": 3.9, "hole_dia": 4.0, "length": 5.7, "length_plus": 1.0},
+    {"Manufacturer": "3D-Jake", "Thread": "M4", "outer_dia": 6.3, "pilot_dia": 5.5, "hole_dia": 5.6, "length": 6.35, "length_plus": 1.0},
+    {"Manufacturer": "3D-Jake", "Thread": "M5", "outer_dia": 7.1, "pilot_dia": 6.3, "hole_dia": 6.4, "length": 9.5, "length_plus": 1.0},
+    {"Manufacturer": "3D-Jake", "Thread": "M6", "outer_dia": 8.7, "pilot_dia": 7.9, "hole_dia": 8.0, "length": 12.7, "length_plus": 1.0},
+    {"Manufacturer": "3D-Jake", "Thread": "M8", "outer_dia": 10.24, "pilot_dia": 9.5, "hole_dia": 9.6, "length": 12.7, "length_plus": 1.0},
+
+    {"Manufacturer": "Voron / Generic", "Thread": "M3x5x4", "outer_dia": 5.0, "pilot_dia": 4.4, "hole_dia": 4.7, "length": 4.0, "length_plus": 1.0},
+    {"Manufacturer": "Voron / Generic", "Thread": "M3x5x5", "outer_dia": 5.0, "pilot_dia": 4.4, "hole_dia": 4.7, "length": 5.0, "length_plus": 1.0},
+    {"Manufacturer": "Voron / Generic", "Thread": "M2x3.5x3", "outer_dia": 3.5, "pilot_dia": 3.0, "hole_dia": 3.2, "length": 3.0, "length_plus": 1.0},
+    {"Manufacturer": "Voron / Generic", "Thread": "M2x3.5x4", "outer_dia": 3.5, "pilot_dia": 3.0, "hole_dia": 3.2, "length": 4.0, "length_plus": 1.0},
+    {"Manufacturer": "Voron / Generic", "Thread": "M4x6x6", "outer_dia": 6.0, "pilot_dia": 5.4, "hole_dia": 5.6, "length": 6.0, "length_plus": 1.0},
+    {"Manufacturer": "Voron / Generic", "Thread": "M4x6x8", "outer_dia": 6.0, "pilot_dia": 5.4, "hole_dia": 5.6, "length": 8.0, "length_plus": 1.0},
+    {"Manufacturer": "Voron / Generic", "Thread": "M5x7x8", "outer_dia": 7.0, "pilot_dia": 6.3, "hole_dia": 6.5, "length": 8.0, "length_plus": 1.0},
+    {"Manufacturer": "Voron / Generic", "Thread": "M5x7x10", "outer_dia": 7.0, "pilot_dia": 6.3, "hole_dia": 6.5, "length": 10.0, "length_plus": 1.0}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "addin",
+  "id": "e7f4a9c1-3b28-4d6e-a15c-8f92d4b0e317",
+  "author": "URBANN19",
+  "description": {
+    "": "Heat-Set Insert Fastener - automatycznie wstawia modele 3D mosiężnych wkładek gwintowanych w istniejące otwory (jak Insert Fastener)."
+  },
+  "version": "1.0.0",
+  "runOnStartup": true,
+  "supportedOS": "windows|mac",
+  "editEnabled": true,
+  "iconFilename": "AddInIcon.svg"
+}

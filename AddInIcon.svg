@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#a87c24"/>
+      <stop offset="35%" stop-color="#f2cf66"/>
+      <stop offset="65%" stop-color="#d4a02c"/>
+      <stop offset="100%" stop-color="#875f14"/>
+    </linearGradient>
+    <linearGradient id="brassTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe082"/>
+      <stop offset="100%" stop-color="#b88722"/>
+    </linearGradient>
+  </defs>
+  <!-- Upper knurl body -->
+  <path d="M14 14 L50 14 L50 28 L46 31 L46 35 L50 38 L50 48 L45 53 L45 56 L19 56 L19 53 L14 48 L14 38 L18 35 L18 31 L14 28 Z" fill="url(#brass)" stroke="#5c400a" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Knurl crosshatch lines -->
+  <g stroke="#6b4b0d" stroke-width="1.4" opacity="0.65">
+    <line x1="18" y1="16" x2="26" y2="27"/>
+    <line x1="26" y1="16" x2="34" y2="27"/>
+    <line x1="34" y1="16" x2="42" y2="27"/>
+    <line x1="42" y1="16" x2="48" y2="24"/>
+    <line x1="26" y1="16" x2="18" y2="27"/>
+    <line x1="34" y1="16" x2="26" y2="27"/>
+    <line x1="42" y1="16" x2="34" y2="27"/>
+    <line x1="48" y1="18" x2="42" y2="27"/>
+    <line x1="18" y1="39" x2="26" y2="48"/>
+    <line x1="26" y1="39" x2="34" y2="48"/>
+    <line x1="34" y1="39" x2="42" y2="48"/>
+    <line x1="42" y1="39" x2="48" y2="46"/>
+    <line x1="26" y1="39" x2="18" y2="48"/>
+    <line x1="34" y1="39" x2="26" y2="48"/>
+    <line x1="42" y1="39" x2="34" y2="48"/>
+    <line x1="48" y1="40" x2="42" y2="48"/>
+  </g>
+  <!-- Top ellipse -->
+  <ellipse cx="32" cy="14" rx="18" ry="6" fill="url(#brassTop)" stroke="#5c400a" stroke-width="2"/>
+  <!-- Inner thread hole -->
+  <ellipse cx="32" cy="14" rx="9" ry="3" fill="#2c2416" stroke="#5c400a" stroke-width="1.2"/>
+</svg>
