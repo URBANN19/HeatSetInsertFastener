@@ -791,154 +791,84 @@ def _cut_hole_for_edge(
     return edge
 
 
-def _find_insert_top_joint_entities(insert_comp: adsk.fusion.Component):
-    """Find (top_planar_face, top_circular_edge) at Z=0 inside the insert component."""
-    if not insert_comp or insert_comp.bRepBodies.count < 1:
-        return None, None
+def _set_occurrence_grounding(occ: adsk.fusion.Occurrence, grounded: bool):
+    """Safely enable or disable both Ground-to-Parent (Fusion 2025/2026) and legacy Ground."""
+    if not occ:
+        return
+    try:
+        if hasattr(occ, 'isGroundToParent'):
+            if occ.isGroundToParent != grounded:
+                occ.isGroundToParent = grounded
+    except Exception:
+        pass
+    try:
+        if occ.isGrounded != grounded:
+            occ.isGrounded = grounded
+    except Exception:
+        pass
 
-    body = insert_comp.bRepBodies.item(0)
 
-    # 1. Preferred: planar face at z ~= 0 (top ring of the insert) + its largest circular edge
-    best_face = None
-    best_face_z = 1e9
-    for face in body.faces:
-        plane = adsk.core.Plane.cast(face.geometry)
-        if not plane:
-            continue
-        if abs(plane.normal.z) < 0.95:
-            continue
-        z_dist = abs(plane.origin.z)
-        if z_dist < best_face_z:
-            best_face_z = z_dist
-            best_face = face
-
-    if best_face is not None and best_face_z < 0.05:
-        best_edge = None
-        best_radius = -1.0
-        for edge in best_face.edges:
-            circ = adsk.core.Circle3D.cast(edge.geometry)
-            if circ and circ.radius > best_radius:
-                best_radius = circ.radius
-                best_edge = edge
-        if best_edge is not None:
-            return best_face, best_edge
-
-    # 2. Fallback (e.g. custom STEP model): circular edge closest to Z=0
-    best_edge = None
-    best_z = 1e9
-    for edge in body.edges:
-        circ = adsk.core.Circle3D.cast(edge.geometry)
-        if not circ:
-            continue
-        z_dist = abs(circ.center.z)
-        if z_dist < best_z:
-            best_z = z_dist
-            best_edge = edge
-    return None, best_edge
+def _get_occ_proxy_in_root(
+    container_occ: adsk.fusion.Occurrence,
+    insert_occ: adsk.fusion.Occurrence,
+):
+    """Return the root-assembly proxy Occurrence for `insert_occ` inside `container_occ`."""
+    try:
+        proxy = insert_occ.createForAssemblyContext(container_occ)
+        if proxy:
+            return proxy
+    except Exception:
+        pass
+    try:
+        for child in container_occ.childOccurrences:
+            if child.nativeObject == insert_occ or child.name == insert_occ.name:
+                return child
+    except Exception:
+        pass
+    return None
 
 
 def _create_rigid_joint_for_insert(
     root_comp: adsk.fusion.Component,
     container_occ: adsk.fusion.Occurrence,
     insert_occ: adsk.fusion.Occurrence,
-    insert_comp: adsk.fusion.Component,
-    hole_edge: adsk.fusion.BRepEdge,
     target_occ,
-    desired_world_origin: adsk.core.Point3D,
-    desired_z_dir: adsk.core.Vector3D,
-    offset_cm: float,
     joint_name: str,
-):
-    """Create a real parametric Rigid Joint between the insert and the selected hole edge.
-    Works for both root-component bodies and sub-component occurrences.
+) -> bool:
+    """Lock an already-positioned insert to its target component using a Rigid As-Built Joint
+    (for sub-components) or Ground-to-Parent (for root-component bodies).
+
+    Using As-Built Rigid Joints guarantees zero flipping, zero shifting out of the hole,
+    and zero solver conflicts across multiple inserts inside the `Inserty` container.
     """
     try:
-        occ_proxy = insert_occ.createForAssemblyContext(container_occ)
-        if not occ_proxy:
-            raise RuntimeError('Nie udało się utworzyć proxy wystąpienia wkładki.')
+        if target_occ is not None:
+            # Ensure this insert is free inside `Inserty` so its Rigid Joint to `target_occ`
+            # never conflicts with `Inserty` or with other inserts.
+            _set_occurrence_grounding(insert_occ, False)
+            occ_proxy = _get_occ_proxy_in_root(container_occ, insert_occ)
+            if not occ_proxy:
+                raise RuntimeError('Nie udało się pobrać proxy wystąpienia wkładki w kontekście złożenia.')
 
-        top_face, top_edge = _find_insert_top_joint_entities(insert_comp)
-        geom1 = None
-        if top_face is not None and top_edge is not None:
-            face_proxy = top_face.createForAssemblyContext(occ_proxy)
-            edge_proxy = top_edge.createForAssemblyContext(occ_proxy)
-            if face_proxy and edge_proxy:
-                geom1 = adsk.fusion.JointGeometry.createByPlanarFace(
-                    face_proxy,
-                    edge_proxy,
-                    adsk.fusion.JointKeyPointTypes.CenterKeyPoint,
-                )
-        elif top_edge is not None:
-            edge_proxy = top_edge.createForAssemblyContext(occ_proxy)
-            if edge_proxy:
-                geom1 = adsk.fusion.JointGeometry.createByCurve(
-                    edge_proxy,
-                    adsk.fusion.JointKeyPointTypes.CenterKeyPoint,
-                )
-
-        if geom1 is not None and hole_edge is not None and hole_edge.isValid:
-            geom2 = adsk.fusion.JointGeometry.createByCurve(
-                hole_edge,
-                adsk.fusion.JointKeyPointTypes.CenterKeyPoint,
-            )
-            if geom2 is not None:
-                joints = root_comp.joints
-                joint_input = joints.createInput(geom1, geom2)
-                joint_input.setAsRigidJointMotion()
-                if abs(offset_cm) > 1e-6:
-                    joint_input.offset = adsk.core.ValueInput.createByReal(offset_cm)
-
-                # Initial orientation match using primaryAxisVector
-                try:
-                    v1 = geom1.primaryAxisVector
-                    v2 = geom2.primaryAxisVector
-                    if v1 and v2 and v1.dotProduct(v2) < 0:
-                        joint_input.isFlipped = True
-                except Exception:
-                    pass
-
-                joint = joints.add(joint_input)
-                if joint:
-                    try:
-                        joint.name = joint_name
-                    except Exception:
-                        pass
-
-                    # Closed-loop check: verify insert's actual +Z matches desired_z_dir
-                    try:
-                        actual_z = adsk.core.Vector3D.create(0, 0, 1)
-                        actual_z.transformBy(occ_proxy.transform2)
-                        if actual_z.dotProduct(desired_z_dir) < 0:
-                            joint.isFlipped = not joint.isFlipped
-                    except Exception:
-                        pass
-
-                    # Closed-loop check: verify offset moved in the intended direction
-                    if abs(offset_cm) > 1e-6:
-                        try:
-                            actual_origin = adsk.core.Point3D.create(0, 0, 0)
-                            actual_origin.transformBy(occ_proxy.transform2)
-                            if actual_origin.distanceTo(desired_world_origin) > abs(offset_cm) * 0.5:
-                                joint.offset.value = -joint.offset.value
-                        except Exception:
-                            pass
-                    return True
-    except Exception as exc:
-        futil.log(f'Nie udało się utworzyć Rigid Joint, używam AsBuiltJoint/Ground: {exc}', force_console=True)
-
-    # Fallback: AsBuiltJoint (sub-component) or Ground (root)
-    try:
-        occ_proxy = insert_occ.createForAssemblyContext(container_occ)
-        if target_occ is not None and occ_proxy is not None:
             ab_joints = root_comp.asBuiltJoints
             ab_in = ab_joints.createInput(occ_proxy, target_occ, None)
             ab_in.setAsRigidJointMotion()
-            ab_joints.add(ab_in)
-            return True
-        insert_occ.isGrounded = True
+            ab_joint = ab_joints.add(ab_in)
+            if ab_joint:
+                try:
+                    ab_joint.name = joint_name
+                except Exception:
+                    pass
+                return True
+            return False
+
+        # Hole belongs directly to rootComponent (which is fixed in space):
+        # ground the container to root and ground this insert to the container.
+        _set_occurrence_grounding(container_occ, True)
+        _set_occurrence_grounding(insert_occ, True)
         return True
     except Exception as exc:
-        futil.log(f'Nie udało się zablokować wkładki (fallback): {exc}', force_console=True)
+        futil.log(f'Nie udało się utworzyć połączenia Rigid Joint ({joint_name}): {exc}', force_console=True)
         return False
 
 
@@ -1026,6 +956,10 @@ def _place_inserts(args: adsk.core.CommandEventArgs) -> bool:
     container_occ = _get_or_create_container_occurrence(root_comp, group_name)
     container_comp = container_occ.component
 
+    # Only leave container ungrounded when all targets are movable sub-components
+    if all(h['occurrence'] is not None for h in holes):
+        _set_occurrence_grounding(container_occ, False)
+
     parent_inv = None
     try:
         t = container_occ.transform2.copy()
@@ -1043,6 +977,9 @@ def _place_inserts(args: adsk.core.CommandEventArgs) -> bool:
 
     insert_comp = _find_existing_component(design, comp_name)
 
+    # Pass 1: place ALL inserts first while container_occ stays stationary,
+    # and explicitly clear Fusion's auto Ground-to-Parent on every occurrence.
+    placed_inserts = []
     for idx, h in enumerate(holes, start=1):
         z_dir = h['z_inward'].copy()
         if flip:
@@ -1076,18 +1013,20 @@ def _place_inserts(args: adsk.core.CommandEventArgs) -> bool:
         else:
             occ = container_comp.occurrences.addExistingComponent(insert_comp, local_transform)
 
-        if lock_pos:
+        # Critical in Fusion 2025/2026: disable automatic Ground-to-Parent on the 1st child
+        # inside `Inserty` so individual inserts never weld to the container and conflict.
+        _set_occurrence_grounding(occ, False)
+        placed_inserts.append((idx, occ, h))
+
+    # Pass 2: create conflict-free As-Built Rigid Joints for every placed insert
+    if lock_pos:
+        for idx, occ, h in placed_inserts:
             joint_name = f'{comp_name}_Joint_{idx}'
             _create_rigid_joint_for_insert(
                 root_comp,
                 container_occ,
                 occ,
-                insert_comp,
-                h['edge'],
                 h['occurrence'],
-                world_origin,
-                z_dir,
-                offset_cm,
                 joint_name,
             )
 
