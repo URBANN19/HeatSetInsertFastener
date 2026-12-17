@@ -72,6 +72,7 @@ LAST_ADD_THREAD = True
 LAST_LOCK_POSITION = True
 LAST_CUT_HOLE = False
 AUTO_SIZED_IN_DIALOG = False
+PREVIEW_CG_GROUP = None
 
 
 def _load_presets() -> list:
@@ -948,22 +949,34 @@ def _create_rigid_joint_for_insert(
             joints = root_comp.joints
             joint_input = joints.createInput(geom1, geom2)
             joint_input.setAsRigidJointMotion()
-            if abs(offset_cm) > 1e-6:
-                joint_input.offset = adsk.core.ValueInput.createByReal(offset_cm)
 
-            # In Fusion 360 Joint:
-            #   isFlipped = False -> primaryAxisVectors are FACING (anti-parallel, dot < 0)
-            #   isFlipped = True  -> primaryAxisVectors are PARALLEL (same direction, dot > 0)
-            # Since the insert is already oriented as desired in Pass 1, preserve that alignment:
+            # Empirically verified in Fusion 360 for two createByPlanarFace geometries:
+            #   isFlipped = False -> primaryAxisVectors are PARALLEL (same direction, dot > 0)
+            #                        => top face of insert flush with top face of part (insert INTO hole!)
+            #   isFlipped = True  -> primaryAxisVectors are OPPOSED (facing each other, dot < 0)
+            #                        => insert sticks OUT above the face (flipped 180 deg)
+            # Since Pass 1 already oriented the insert as desired (including user's Flip toggle),
+            # match that orientation directly:
             try:
                 v1 = geom1.primaryAxisVector
                 v2 = geom2.primaryAxisVector
-                if v1 and v2 and v1.dotProduct(v2) > 0:
+                if v1 and v2 and v1.dotProduct(v2) < 0:
                     joint_input.isFlipped = True
                 else:
                     joint_input.isFlipped = False
             except Exception:
-                pass
+                joint_input.isFlipped = False
+
+            if abs(offset_cm) > 1e-6:
+                # Positive UI "Zagłębienie (Offset)" sinks the insert deeper along desired_z_dir.
+                signed_offset = offset_cm
+                try:
+                    v2 = geom2.primaryAxisVector
+                    if v2 and v2.dotProduct(desired_z_dir) < 0:
+                        signed_offset = -offset_cm
+                except Exception:
+                    pass
+                joint_input.offset = adsk.core.ValueInput.createByReal(signed_offset)
 
             joint = joints.add(joint_input)
             if joint:
@@ -971,33 +984,6 @@ def _create_rigid_joint_for_insert(
                     joint.name = joint_name
                 except Exception:
                     pass
-
-                # Physical world-space closed-loop verification using the solved proxy body:
-                # vector from top face circle center -> body bounding box center points into the insert (+Z).
-                try:
-                    body_proxy = occ_proxy.bRepBodies.item(0)
-                    bbox = body_proxy.boundingBox
-                    body_mid = adsk.core.Point3D.create(
-                        0.5 * (bbox.minPoint.x + bbox.maxPoint.x),
-                        0.5 * (bbox.minPoint.y + bbox.maxPoint.y),
-                        0.5 * (bbox.minPoint.z + bbox.maxPoint.z),
-                    )
-                    top_circ = adsk.core.Circle3D.cast(edge_proxy.geometry) if edge_proxy else None
-                    if top_circ:
-                        actual_dir = top_circ.center.vectorTo(body_mid)
-                        if actual_dir.length > 1e-6 and actual_dir.dotProduct(desired_z_dir) < 0:
-                            joint.isFlipped = not joint.isFlipped
-                except Exception:
-                    pass
-
-                # Verify offset moved in the intended world direction
-                if abs(offset_cm) > 1e-6 and edge_proxy is not None:
-                    try:
-                        top_circ = adsk.core.Circle3D.cast(edge_proxy.geometry)
-                        if top_circ and top_circ.center.distanceTo(desired_world_origin) > abs(offset_cm) * 0.5:
-                            joint.offset.value = -joint.offset.value
-                    except Exception:
-                        pass
                 return True
     except Exception as exc:
         futil.log(f'Nie udało się utworzyć 2-płaszczyznowego Rigid Joint ({joint_name}), fallback: {exc}', force_console=True)
@@ -1190,6 +1176,158 @@ def _place_inserts(args: adsk.core.CommandEventArgs) -> bool:
             )
 
     return True
+
+
+def _clear_preview_graphics():
+    global PREVIEW_CG_GROUP
+    if PREVIEW_CG_GROUP is not None:
+        try:
+            if PREVIEW_CG_GROUP.isValid:
+                PREVIEW_CG_GROUP.deleteMe()
+        except Exception:
+            pass
+        PREVIEW_CG_GROUP = None
+        try:
+            if app.activeViewport:
+                app.activeViewport.refresh()
+        except Exception:
+            pass
+
+
+def _build_preview_temp_body(
+    outer_cm: float,
+    pilot_cm: float,
+    length_cm: float,
+    major_mm: float,
+):
+    """Build a lightweight in-memory TemporaryBRep solid of the brass insert (Z=0 top -> Z=L bottom)."""
+    tb = adsk.fusion.TemporaryBRepManager.get()
+    inner_cm = _minor_diameter_mm(major_mm) / 10.0
+
+    length_cm = max(length_cm, 0.15)
+    outer_cm = max(outer_cm, inner_cm + 0.08)
+
+    r_in = inner_cm / 2.0
+    r_out = outer_cm / 2.0
+    wall = r_out - r_in
+    r_pil = max(r_in + wall * 0.52, min(pilot_cm / 2.0, r_out - min(0.015, wall * 0.15)))
+    r_grv = max(r_in + wall * 0.42, min(r_pil, r_out - min(0.032, wall * 0.35)))
+
+    z1 = length_cm * 0.36
+    z2 = length_cm * 0.50
+    z3 = length_cm * 0.78
+
+    # Build stepped outer brass body (upper knurl + groove + lower knurl + tapered pilot nose)
+    body = tb.createCylinderOrCone(
+        adsk.core.Point3D.create(0.0, 0.0, 0.0), r_out,
+        adsk.core.Point3D.create(0.0, 0.0, z1), r_out,
+    )
+    parts = [
+        tb.createCylinderOrCone(
+            adsk.core.Point3D.create(0.0, 0.0, max(0.0, z1 - 0.01)), r_grv,
+            adsk.core.Point3D.create(0.0, 0.0, min(length_cm, z2 + 0.01)), r_grv,
+        ),
+        tb.createCylinderOrCone(
+            adsk.core.Point3D.create(0.0, 0.0, z2), r_out,
+            adsk.core.Point3D.create(0.0, 0.0, z3), r_out,
+        ),
+        tb.createCylinderOrCone(
+            adsk.core.Point3D.create(0.0, 0.0, max(0.0, z3 - 0.01)), r_pil,
+            adsk.core.Point3D.create(0.0, 0.0, length_cm), max(r_in + 0.01, r_pil * 0.94),
+        ),
+    ]
+    for p in parts:
+        if p:
+            tb.booleanOperation(body, p, adsk.fusion.BooleanTypes.UnionBooleanType)
+
+    bore = tb.createCylinderOrCone(
+        adsk.core.Point3D.create(0.0, 0.0, -0.02), r_in,
+        adsk.core.Point3D.create(0.0, 0.0, length_cm + 0.02), r_in,
+    )
+    if bore:
+        tb.booleanOperation(body, bore, adsk.fusion.BooleanTypes.DifferenceBooleanType)
+    return body
+
+
+def _update_preview_graphics(inputs: adsk.core.CommandInputs):
+    """Render live non-blocking translucent 3D brass insert previews at every selected hole
+    (like Insert Fastener) using CustomGraphics, without touching the timeline or selection focus.
+    """
+    global PREVIEW_CG_GROUP
+    _clear_preview_graphics()
+
+    try:
+        design = adsk.fusion.Design.cast(app.activeProduct)
+        if not design:
+            return
+
+        holes_in: adsk.core.SelectionCommandInput = inputs.itemById('holes')
+        if not holes_in or holes_in.selectionCount < 1:
+            return
+
+        holes = _collect_selected_holes(holes_in)
+        if not holes:
+            return
+
+        outer_in: adsk.core.ValueCommandInput = inputs.itemById('outer_dia')
+        length_in: adsk.core.ValueCommandInput = inputs.itemById('length')
+        offset_in: adsk.core.ValueCommandInput = inputs.itemById('offset')
+        flip_in: adsk.core.BoolValueCommandInput = inputs.itemById('flip')
+        preset_in: adsk.core.DropDownCommandInput = inputs.itemById('preset')
+
+        outer_cm = abs(outer_in.value) if outer_in and outer_in.value > 0 else 0.46
+        length_cm = abs(length_in.value) if length_in and length_in.value > 0 else 0.57
+        offset_cm = offset_in.value if offset_in else 0.0
+        flip = bool(flip_in.value) if flip_in else False
+
+        preset = PRESET_BY_NAME.get(preset_in.selectedItem.name) if (preset_in and preset_in.selectedItem) else None
+        thread_label = str(preset.get('Thread', 'M3')) if preset else 'M3'
+        major_mm = _parse_thread_major_mm(thread_label)
+        pilot_mm = float(preset.get('pilot_dia', preset.get('Diameter_d2', (outer_cm * 10.0) * 0.86))) if preset else (outer_cm * 10.0 * 0.86)
+        pilot_cm = pilot_mm / 10.0
+
+        tb = adsk.fusion.TemporaryBRepManager.get()
+        template_body = _build_preview_temp_body(outer_cm, pilot_cm, length_cm, major_mm)
+        if not template_body:
+            return
+
+        cg_group = design.rootComponent.customGraphicsGroups.add()
+        PREVIEW_CG_GROUP = cg_group
+
+        brass_effect = adsk.fusion.CustomGraphicsBasicMaterialColorEffect.create(
+            adsk.core.Color.create(235, 185, 55, 255),
+            adsk.core.Color.create(120, 90, 25, 255),
+            adsk.core.Color.create(255, 235, 165, 255),
+            adsk.core.Color.create(30, 22, 0, 255),
+            64.0,
+            0.82,
+        )
+
+        for h in holes:
+            z_dir = h['z_inward'].copy()
+            if flip:
+                z_dir.scaleBy(-1.0)
+            c = h['center']
+            world_origin = adsk.core.Point3D.create(
+                c.x + z_dir.x * offset_cm,
+                c.y + z_dir.y * offset_cm,
+                c.z + z_dir.z * offset_cm,
+            )
+            world_mat = _build_local_transform(world_origin, z_dir, None)
+            inst_body = tb.copy(template_body)
+            tb.transform(inst_body, world_mat)
+            cg_body = cg_group.addBRepBody(inst_body)
+            if cg_body:
+                cg_body.color = brass_effect
+                try:
+                    cg_body.isSelectable = False
+                except Exception:
+                    pass
+
+        if app.activeViewport:
+            app.activeViewport.refresh()
+    except Exception as exc:
+        futil.log(f'Błąd podglądu CustomGraphics: {exc}')
 
 
 def _update_visibility(inputs: adsk.core.CommandInputs):
@@ -1444,6 +1582,10 @@ def command_input_changed(args: adsk.core.InputChangedEventArgs):
         if holes_in:
             _update_detected_label(inputs, _collect_selected_holes(holes_in))
 
+    # Refresh live translucent 3D brass preview whenever selection or insert settings change
+    if changed.id in ('holes', 'auto_size', 'manufacturer', 'preset', 'outer_dia', 'length', 'offset', 'flip', 'model_source'):
+        _update_preview_graphics(inputs)
+
 
 def command_validate_inputs(args: adsk.core.ValidateInputsEventArgs):
     inputs = args.inputs
@@ -1469,6 +1611,7 @@ def command_validate_inputs(args: adsk.core.ValidateInputsEventArgs):
 
 
 def command_execute(args: adsk.core.CommandEventArgs):
+    _clear_preview_graphics()
     try:
         ok = _place_inserts(args)
         if not ok:
@@ -1482,4 +1625,5 @@ def command_execute(args: adsk.core.CommandEventArgs):
 
 def command_destroy(args: adsk.core.CommandEventArgs):
     global local_handlers
+    _clear_preview_graphics()
     local_handlers = []

@@ -6,7 +6,7 @@
   "description": {
     "": "Heat-Set Insert Fastener - automatycznie wstawia modele 3D mosiężnych wkładek gwintowanych w istniejące otwory (jak Insert Fastener)."
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "runOnStartup": true,
   "supportedOS": "windows|mac",
   "editEnabled": true,
